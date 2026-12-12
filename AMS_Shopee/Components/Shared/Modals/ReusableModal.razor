@@ -1,5 +1,41 @@
 @* This is the one modal layout I use for confirmations, alerts, prompts and custom forms.
-   <ModalHost/> renders it, so I almost never use it directly. *@
+   <ModalHost/> renders it, so I almost never use it directly.
+   Modal.Success and Modal.Fail show the other layout here: a check or an X that draws itself,
+   with no buttons. It closes by itself after 3 seconds (a click outside closes it sooner). *@
+@implements IDisposable
+
+@if (IsResult)
+{
+    <div class="am-backdrop is-result" style="z-index:@(1090 + StackIndex)" @onclick="Cancel">
+        <div class="am-dialog am-result am-@VariantClass"
+             role="@(Options.Variant == ModalVariant.Danger ? "alert" : "status")"
+             aria-labelledby="@($"m-title-{Instance.Id}")"
+             @onclick:stopPropagation="true">
+            <div class="am-result-icon" aria-hidden="true">
+                <svg viewBox="0 0 52 52">
+                    <circle class="am-ring" cx="26" cy="26" r="23" />
+                    @if (Options.Variant == ModalVariant.Danger)
+                    {
+                        <path class="am-mark" d="M18.5 18.5l15 15" />
+                        <path class="am-mark is-second" d="M33.5 18.5l-15 15" />
+                    }
+                    else
+                    {
+                        <path class="am-mark" d="M15.5 27.5l7 7 14-15" />
+                    }
+                </svg>
+            </div>
+            <h2 class="am-title" id="@($"m-title-{Instance.Id}")">@Options.Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Options.Message))
+            {
+                <p class="am-message">@Options.Message</p>
+            }
+            @* Shrinks for the 3 seconds before the box closes *@
+            <span class="am-timer" style="animation-duration:@(Options.CloseAfter!.Value.TotalMilliseconds)ms" aria-hidden="true"></span>
+        </div>
+    </div>
+    return;
+}
 
 <div class="am-backdrop" style="z-index:@(1050 + StackIndex * 10)"
      @onclick="OnBackdropClick">
@@ -91,8 +127,10 @@
     private string? _text;
     private string? _error;
     private bool _busy;
+    private readonly CancellationTokenSource _closing = new();
 
     private ModalOptions Options => Instance.Options;
+    private bool IsResult => Options.CloseAfter is not null;
     private bool IsAlertType => Options.CancelText is null && Options.ComponentType is null;
     private bool TextTooShort => Options.ShowTextInput && (_text?.Trim().Length ?? 0) < Options.InputMinLength;
 
@@ -109,9 +147,24 @@
         _                    => "bi-info-circle-fill",
     };
 
+    protected override void OnInitialized()
+    {
+        if (Options.CloseAfter is { } after) _ = CloseLaterAsync(after);
+    }
+
+    /// The check and the X close by themselves. They don't take the keyboard focus, so the person keeps their place.
+    private async Task CloseLaterAsync(TimeSpan after)
+    {
+        try { await Task.Delay(after, _closing.Token); }
+        catch (OperationCanceledException) { return; }   // already closed
+        await InvokeAsync(() => Instance.Close(ModalResult.Ok()));
+    }
+
+    public void Dispose() => _closing.Cancel();
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && IsTopMost)
+        if (firstRender && IsTopMost && !IsResult)
             await _dialog.FocusAsync();   // so keyboard users start inside the dialog
     }
 

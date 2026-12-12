@@ -6,7 +6,8 @@
 --
 -- Office logins made here:
 --   username = office acronym in small letters (ord, oard, legal, ictu, clmd-lrms, ...)
---   password = Supply@2026   (they have to change it on first login)
+--   password = none that works: AMS resets each account in e-PINS > Accounts and gives the
+--              new password to the office (the shared sample one is blocked, see below)
 -- -------------------------------------------------------------------
 
 USE ams_stockwatch;
@@ -101,7 +102,9 @@ UPDATE app_cse_allocations a
  WHERE o.office_acronym = 'ICTU' AND i.stock_no = 'SN-0101' AND a.fiscal_year = @fy AND a.issued_qty = 0;
 
 -- One login for each requisitioning office (AMS keeps using its admin account)
--- Password: Supply@2026  (bcrypt, cost 12)
+-- Every office gets the same starting password hash below. That password is public (this file is on
+-- GitHub), so e-SRS doesn't let it sign in outside Development: AMS has to reset each account in
+-- e-PINS > Accounts first. (Services/Security/PasswordRules.cs in e-SRS knows this hash.)
 INSERT IGNORE INTO users (username, email, full_name, display_name, password_hash,
                           role, office_id, require_password_change)
 SELECT LOWER(o.office_acronym),

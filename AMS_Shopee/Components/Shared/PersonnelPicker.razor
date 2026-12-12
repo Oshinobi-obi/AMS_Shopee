@@ -1,9 +1,11 @@
 @* This is my dropdown for choosing a person. I made it instead of using a normal <select>
    so the list is exactly as wide as the field and long positions wrap instead of overflowing.
-   Usage: <PersonnelPicker Id="x" Options="list" @bind-Value="stringId" Placeholder="..." /> *@
+   Usage: <PersonnelPicker Id="x" Options="list" @bind-Value="stringId" Placeholder="..." />
+   Required="true" leaves the blank choice out of the list, and Invalid="true" outlines it in red. *@
 
 <div class="picker @(_open ? "is-open" : "")">
-    <button type="button" id="@Id" class="form-select picker-toggle"
+    <button type="button" id="@Id" class="form-select picker-toggle @(Invalid ? "is-invalid" : "")"
+            aria-invalid="@(Invalid ? "true" : null)" aria-describedby="@DescribedBy"
             title="@(Selected is null ? null : $"{Selected.FullName}, {Selected.Position}")"
             aria-haspopup="listbox" aria-expanded="@(_open ? "true" : "false")"
             @onclick="ToggleAsync">
@@ -23,11 +25,14 @@
         <ul class="picker-list" role="listbox" tabindex="-1" @ref="_list"
             aria-labelledby="@Id" aria-activedescendant="@($"{Id}-opt-{_active}")"
             @onkeydown="OnKeyDownAsync" @onkeydown:preventDefault="true">
-            <li id="@($"{Id}-opt-0")" role="option" aria-selected="@(Selected is null ? "true" : "false")"
-                class="picker-option @(_active == 0 ? "is-active" : "") @(Selected is null ? "is-selected" : "")"
-                @onclick="() => ChooseAsync(null)" @onmouseenter="() => _active = 0">
-                <span class="picker-placeholder">@Placeholder</span>
-            </li>
+            @if (!Required)
+            {
+                <li id="@($"{Id}-opt-0")" role="option" aria-selected="@(Selected is null ? "true" : "false")"
+                    class="picker-option @(_active == 0 ? "is-active" : "") @(Selected is null ? "is-selected" : "")"
+                    @onclick="() => ChooseAsync(null)" @onmouseenter="() => _active = 0">
+                    <span class="picker-placeholder">@Placeholder</span>
+                </li>
+            }
             @for (var i = 0; i < Options.Count; i++)
             {
                 var option = Options[i];
@@ -50,10 +55,17 @@
     [Parameter] public string Value { get; set; } = "";              // personnel id as text, "" means none
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public string Placeholder { get; set; } = "Select a person";
+    /// A person has to be chosen: the blank choice isn't in the list.
+    [Parameter] public bool Required { get; set; }
+    /// Red outline, for when the form was sent without choosing.
+    [Parameter] public bool Invalid { get; set; }
+    /// The id of the message that explains the problem.
+    [Parameter] public string? DescribedBy { get; set; }
 
     private ElementReference _list;
     private bool _open, _focusList;
     private int _active;   // 0 is the placeholder row, 1 to n are the options
+    private int First => Required ? 1 : 0;   // a required picker has no placeholder row
 
     private PersonnelOption? Selected => Options.FirstOrDefault(o => o.Id.ToString() == Value);
 
@@ -62,7 +74,7 @@
         if (_open) { Close(); return; }
         _open = true;
         _focusList = true;
-        _active = Selected is null ? 0 : Options.ToList().FindIndex(o => o.Id == Selected.Id) + 1;
+        _active = Selected is null ? First : Options.ToList().FindIndex(o => o.Id == Selected.Id) + 1;
     }
 
     private void Close() => _open = false;
@@ -88,8 +100,8 @@
         switch (e.Key)
         {
             case "ArrowDown": _active = Math.Min(last, _active + 1); break;
-            case "ArrowUp":   _active = Math.Max(0, _active - 1); break;
-            case "Home":      _active = 0; break;
+            case "ArrowUp":   _active = Math.Max(First, _active - 1); break;
+            case "Home":      _active = First; break;
             case "End":       _active = last; break;
             case "Enter":
             case " ":

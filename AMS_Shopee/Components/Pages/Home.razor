@@ -7,7 +7,6 @@
 @inject ModalService Modal
 @inject NavigationManager Nav
 @inject ILogger<Home> Log
-@inject ToastService Toast
 @inject LiveRefresh Live
 
 <PageTitle>Office supplies | e-SRS</PageTitle>
@@ -108,8 +107,7 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    // AccountEndpoints sets these after login: ?login=failed|locked, ?add={itemId}&qty={n}
-    [SupplyParameterFromQuery(Name = "login")] public string? LoginStatus { get; set; }
+    // AccountEndpoints sets these after login: ?add={itemId}&qty={n}
     [SupplyParameterFromQuery(Name = "add")]   public int? AddItemId { get; set; }
     [SupplyParameterFromQuery(Name = "qty")]   public int? AddQty { get; set; }
     [SupplyParameterFromQuery(Name = "password")] public string? PasswordStatus { get; set; }
@@ -168,24 +166,13 @@
         if (PasswordStatus == "changed")
         {
             ClearQuery();
-            Toast.Show("Password changed. Use the new password from now on.");
+            Modal.Success("Password changed. Use the new password from now on.");
             return;
         }
 
-        // Login failed, so I open the modal again with the reason.
-        if (LoginStatus is "failed" or "locked" or "busy")
-        {
-            var status = LoginStatus;
-            ClearQuery();
-            await Flow.ShowLoginAsync(null, 1, status switch
-            {
-                "locked" => "Too many failed attempts. Try again in 15 minutes.",
-                "busy" => "Too many sign-in attempts from this computer. Wait 5 minutes, then try again.",
-                _ => "Incorrect username or password.",
-            });
-        }
+        // A failed log in is shown by SignInNotice (in MainLayout), on whatever page it happened.
         // Login worked and it started from "Add to cart", so I add the item now.
-        else if (AddItemId is > 0 && _user is not null)
+        if (AddItemId is > 0 && _user is not null)
         {
             var itemId = (uint)AddItemId.Value;
             var qty = Math.Max(1, AddQty ?? 1);

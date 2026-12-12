@@ -2,7 +2,6 @@
 @inject MyRequisitionQueries Queries
 @inject RequisitionService Requisitions
 @inject ModalService Modal
-@inject ToastService Toast
 @inject IJSRuntime JS
 @inject CartState CartBadge
 @inject NavigationManager Nav
@@ -231,9 +230,9 @@
         if (_ris is null || _user is null) return;
         uint? id = uint.TryParse(value, out var v) ? v : null;
         var r = await Requisitions.SetReceiverAsync(_user, _ris.RisId, id);
-        if (!r.Ok) { await Modal.WarningAsync("Couldn't save", r.Message); return; }
+        if (!r.Ok) { Modal.Fail("Couldn't save", r.Message); return; }
         _ris = await Queries.GetAsync(_user, _ris.RisId);
-        Toast.Show(r.Message);
+        Modal.Success(r.Message);
     }
 
     private bool _copying;
@@ -261,7 +260,7 @@
         }
         else
         {
-            Toast.Show($"{r.Added} item(s) added to your cart.");
+            Modal.Success($"{r.Added} item(s) added to your cart.");
         }
         Nav.NavigateTo("/cart");
     }
@@ -279,7 +278,7 @@
             });
         if (!ok) { await OnParametersSetAsync(); return; }
 
-        Toast.Show($"RIS {_ris.RisNo} was cancelled.", ModalVariant.Info);
+        Modal.Success($"RIS {_ris.RisNo} was cancelled.");
         await OnParametersSetAsync();
     }
 

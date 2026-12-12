@@ -10,17 +10,18 @@
     <meta name="theme-color" content="#00007f" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
-    @* These are Bootstrap and Bootstrap Icons, which the modals use. I keep a copy in wwwroot/lib
-       so the site still works even without internet. *@
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    @* Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 (the same files e-PINS uses). They're served from
+       wwwroot/lib, not a CDN, so the site works without internet and no other server can change them. *@
+    <link rel="stylesheet" href="@Assets["lib/bootstrap/css/bootstrap.min.css"]" />
+    <link rel="stylesheet" href="@Assets["lib/bootstrap-icons/bootstrap-icons.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["css/ris.css"]" />
     <link rel="stylesheet" href="@Assets["css/motion.css"]" />
     <link rel="stylesheet" href="@Assets["css/accountability.css"]" />
     <link rel="stylesheet" href="@Assets["css/season.css"]" />
     <link rel="stylesheet" href="@Assets["AMS_Shopee.styles.css"]" />
-    <ImportMap />
+    @* The import map is the one inline script, so it carries this page's CSP nonce. *@
+    <ImportMap nonce="@AMS_Shopee.Services.Security.SecurityHeaders.Nonce(HttpContext)" />
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 

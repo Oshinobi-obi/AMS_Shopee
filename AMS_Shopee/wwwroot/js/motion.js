@@ -1,12 +1,13 @@
-// These are the animations of e-SRS: fly to cart, cart badge pop, card tilt, cards coming in
-// one by one, and the "Submitted" check. Nothing moves if the person turned animations off.
+// These are the animations of e-SRS: fly to cart, cart badge pop, card tilt, and cards coming in
+// one by one. Nothing moves if the person turned animations off. (The check and the X after
+// saving are in Components/Shared/Modals.)
 window.amsMotion = (function () {
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     function calm() { return reduce.matches; }
 
     // Remember where an "Add to cart" click came from
-    var lastAdd = null;   // { rect, html, at }
+    var lastAdd = null;   // { rect, node, at }
     document.addEventListener("click", function (e) {
         var btn = e.target.closest && e.target.closest("button");
         if (!btn) return;
@@ -20,7 +21,7 @@ window.amsMotion = (function () {
         var img = media.querySelector("img"), icon = media.querySelector(".bi");
         lastAdd = {
             rect: media.getBoundingClientRect(),
-            html: img ? '<img src="' + img.getAttribute("src") + '" alt="">' : icon ? '<i class="bi ' + icon.className.replace(/^bi\s*/, "") + '"></i>' : '<i class="bi bi-box-seam"></i>',
+            node: flyingCopy(img, icon),
             at: Date.now()
         };
     }, true);
@@ -31,13 +32,22 @@ window.amsMotion = (function () {
         return null;
     }
 
-    function fly(from, html, target) {
+    // The picture (or icon) that flies to the cart. It's built as elements, not as an HTML string,
+    // so nothing from the page can turn into markup.
+    function flyingCopy(img, icon) {
+        if (img) { var pic = document.createElement("img"); pic.src = img.getAttribute("src"); pic.alt = ""; return pic; }
+        var i = document.createElement("i");
+        i.className = icon ? icon.className : "bi bi-box-seam";
+        return i;
+    }
+
+    function fly(from, node, target) {
         var t = target.getBoundingClientRect();
         var size = 72;
         var sx = from.left + from.width / 2 - size / 2, sy = from.top + from.height / 2 - size / 2;
         var tx = t.left + t.width / 2 - size / 2, ty = t.top + t.height / 2 - size / 2;
         var el = document.createElement("div");
-        el.className = "fly-item"; el.innerHTML = html;
+        el.className = "fly-item"; el.appendChild(node);
         el.style.left = sx + "px"; el.style.top = sy + "px";
         document.body.appendChild(el);
         var dx = tx - sx, dy = ty - sy, lift = Math.min(160, Math.abs(dx) * .25 + 60);
@@ -71,7 +81,7 @@ window.amsMotion = (function () {
         if (lastCount !== null && c.n > lastCount && !calm()) {
             var link = cartLink();
             if (lastAdd && Date.now() - lastAdd.at < 8000 && link) {
-                fly(lastAdd.rect, lastAdd.html, link);
+                fly(lastAdd.rect, lastAdd.node, link);
                 if (c.badge) setTimeout(function () { bump(c.badge); }, 650);
             } else if (c.badge) bump(c.badge);
             lastAdd = null;
@@ -113,15 +123,5 @@ window.amsMotion = (function () {
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     document.addEventListener("DOMContentLoaded", function () { lastCount = readCount().n; });
 
-    // "Submitted" check
-    function success(text) {
-        var el = document.createElement("div");
-        el.className = "done-burst"; el.setAttribute("role", "status");
-        el.innerHTML = '<div class="done-card"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><path d="M26 43 L37 54 L59 31"/></svg><span></span></div>';
-        el.querySelector("span").textContent = text || "Done";
-        document.body.appendChild(el);
-        setTimeout(function () { el.remove(); }, 1700);
-    }
-
-    return { success: success };
+    return {};
 })();

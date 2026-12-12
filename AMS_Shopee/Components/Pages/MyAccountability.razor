@@ -16,7 +16,7 @@
     <SeasonDecor />
     <div class="container-xl">
         <h1 class="catalog-title" tabindex="-1">My accountability</h1>
-        <p class="catalog-lede">Choose your office and your name, then enter your birthday to see the property under your name and your signed PAR, ICS and Return Slips.</p>
+        <p class="catalog-lede">Choose your office and your name, then enter your birthday and PIN to see the property under your name and your signed PAR, ICS and Return Slips.</p>
     </div>
 </section>
 
@@ -53,14 +53,14 @@
         <div class="empty-state acc-start">
             <i class="bi bi-person-vcard" aria-hidden="true"></i>
             <h2>Whose accountability?</h2>
-            <p>Select your office, then your name above. You'll be asked for your birthday to keep your documents private.</p>
+            <p>Select your office, then your name above. You'll be asked for your birthday and PIN to keep your documents private.</p>
             <p class="small text-secondary mb-0">Your name isn't listed? Ask AMS to add you as RO personnel of your office.</p>
         </div>
     }
     else if (_pass is null)
     {
         <section class="panel acc-gate" aria-labelledby="acc-gate-title">
-            <div class="acc-gate-icon" aria-hidden="true"><i class="bi @(_status?.IsSet == false ? "bi-calendar-heart" : "bi-shield-lock")"></i></div>
+            <div class="acc-gate-icon" aria-hidden="true"><i class="bi @GateIcon"></i></div>
             @if (_status is null)
             {
                 <p class="acc-gate-lede">Checking…</p>
@@ -68,72 +68,102 @@
             else if (_status.Unavailable)
             {
                 <h2 id="acc-gate-title">Not available yet</h2>
-                <p class="acc-gate-lede">The birthday check isn't set up on this website yet. Please tell AMS.</p>
+                <p class="acc-gate-lede">The birthday and PIN check isn't set up on this website yet. Please tell AMS.</p>
             }
             else if (_status.IsLocked)
             {
                 <h2 id="acc-gate-title">Too many wrong tries</h2>
-                <p class="acc-gate-lede">For @(_person?.FullName ?? "this person")'s privacy, the birthday can't be tried again for <strong>@MinutesLeft(_status.LockedUntilUtc) @(MinutesLeft(_status.LockedUntilUtc) == 1 ? "minute" : "minutes")</strong>.</p>
-                <p class="acc-gate-help"><i class="bi bi-telephone" aria-hidden="true"></i>Need it sooner, or forgot your birthday on file? Contact AMS.</p>
+                <p class="acc-gate-lede">For @(_person?.FullName ?? "this person")'s privacy, it can't be tried again for <strong>@MinutesLeft(_status.LockedUntilUtc) @(MinutesLeft(_status.LockedUntilUtc) == 1 ? "minute" : "minutes")</strong>.</p>
+                <p class="acc-gate-help"><i class="bi bi-telephone" aria-hidden="true"></i>Need it sooner, forgot your PIN, or wrong birthday on file? Contact AMS.</p>
                 <button type="button" class="btn btn-outline-primary" @onclick="RefreshStatusAsync"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Try again</button>
+            }
+            else if (_pinBirthday is not null)
+            {
+                @* The birthday matched and this person has no PIN yet, so they make one now. *@
+                <h2 id="acc-gate-title">Create your PIN</h2>
+                <p class="acc-gate-lede">Your birthday matches. Now make a @AccountabilityPin.Length-digit PIN that only you know. From now on, you'll enter your birthday <strong>and</strong> this PIN to open your accountability.</p>
+                <form class="acc-gate-form" @onsubmit="CreatePinAsync">
+                    <label class="form-label" for="acc-newpin">New PIN (@AccountabilityPin.Length numbers)</label>
+                    <div class="password-group">
+                        <input id="acc-newpin" class="form-control form-control-lg acc-pin" type="@(_showPin ? "text" : "password")"
+                               inputmode="numeric" pattern="[0-9]*" maxlength="@AccountabilityPin.Length" autocomplete="new-password"
+                               @bind="_pin" @bind:event="oninput" @bind:after="() => _gateError = null" disabled="@_busy" />
+                        <button type="button" class="btn-eye" @onclick="() => _showPin = !_showPin"
+                                aria-label="@(_showPin ? "Hide PIN" : "Show PIN")" title="@(_showPin ? "Hide PIN" : "Show PIN")">
+                            <i class="bi @(_showPin ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <label class="form-label" for="acc-newpin2">Type the PIN again</label>
+                    <input id="acc-newpin2" class="form-control form-control-lg acc-pin" type="@(_showPin ? "text" : "password")"
+                           inputmode="numeric" pattern="[0-9]*" maxlength="@AccountabilityPin.Length" autocomplete="new-password"
+                           @bind="_pin2" @bind:event="oninput" @bind:after="() => _gateError = null" disabled="@_busy" />
+                    <p class="acc-pin-hint">Don't use your birthday or easy numbers like 123456 or 111111.</p>
+                    @if (_gateError is not null)
+                    {
+                        <div class="form-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>@_gateError</div>
+                    }
+                    <button type="submit" class="btn btn-accent btn-lg w-100" disabled="@(_busy || _pin.Length == 0 || _pin2.Length == 0)">
+                        @if (_busy) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+                        <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Save PIN and view
+                    </button>
+                </form>
+                <p class="acc-gate-help is-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Keep your PIN to yourself. AMS can't see it. If you forget it, ask AMS to reset it, then make a new one here.</p>
             }
             else if (_status.IsSet)
             {
                 <h2 id="acc-gate-title">Confirm it's you</h2>
-                <p class="acc-gate-lede">Your accountability is private. Enter the birthday of <strong>@_person?.FullName</strong> to view it.</p>
+                <p class="acc-gate-lede">Your accountability is private. Enter the birthday @(_status.HasPin ? "and PIN " : "")of <strong>@_person?.FullName</strong> to view it.</p>
                 <form class="acc-gate-form" @onsubmit="VerifyAsync">
                     <label class="form-label" for="acc-bday">Your birthday</label>
                     <DatePicker TValue="DateTime?" Id="acc-bday" @bind-Value="_bday" Placeholder="Choose your birthday"
                                 Min="BirthdayHash.Earliest(Today).ToDateTime(TimeOnly.MinValue)" Max="BirthdayHash.Latest(Today).ToDateTime(TimeOnly.MinValue)"
                                 OpenAt="Today.AddYears(-30).ToDateTime(TimeOnly.MinValue)" StartWithYears="true" HideToday="true" Disabled="@_busy" />
+                    @if (_status.HasPin)
+                    {
+                        <label class="form-label" for="acc-pin">Your PIN</label>
+                        <div class="password-group">
+                            <input id="acc-pin" class="form-control form-control-lg acc-pin" type="@(_showPin ? "text" : "password")"
+                                   inputmode="numeric" pattern="[0-9]*" maxlength="@AccountabilityPin.Length" autocomplete="off"
+                                   @bind="_pin" @bind:event="oninput" disabled="@_busy" />
+                            <button type="button" class="btn-eye" @onclick="() => _showPin = !_showPin"
+                                    aria-label="@(_showPin ? "Hide PIN" : "Show PIN")" title="@(_showPin ? "Hide PIN" : "Show PIN")">
+                                <i class="bi @(_showPin ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    }
                     @if (_gateError is not null)
                     {
                         <div class="form-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>@_gateError</div>
                     }
-                    <button type="submit" class="btn btn-accent btn-lg w-100" disabled="@(_busy || _bday is null)">
+                    <button type="submit" class="btn btn-accent btn-lg w-100" disabled="@(_busy || _bday is null || (_status.HasPin && _pin.Length == 0))">
                         @if (_busy) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-                        <i class="bi bi-unlock me-1" aria-hidden="true"></i>View my accountability
+                        @if (_status.HasPin)
+                        {
+                            <i class="bi bi-unlock me-1" aria-hidden="true"></i><text>View my accountability</text>
+                        }
+                        else
+                        {
+                            <text>Next</text><i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                        }
                     </button>
                 </form>
-                <p class="acc-gate-help"><i class="bi bi-info-circle" aria-hidden="true"></i>Wrong birthday on file, or need to change it? Contact AMS.</p>
-            }
-            else if (_confirming is { } chosen)
-            {
-                <h2 id="acc-gate-title">Is this right?</h2>
-                <p class="acc-gate-lede">You're saving this birthday for <strong>@_person?.FullName</strong>:</p>
-                <p class="acc-gate-date">@chosen.ToString("MMMM d, yyyy")</p>
-                <label class="acc-gate-confirm">
-                    <input class="form-check-input" type="checkbox" @bind="_iAmPerson" />
-                    <span>I am @_person?.FullName. I understand that after saving, only AMS can change my birthday.</span>
-                </label>
-                @if (_gateError is not null)
+                @if (_status.HasPin)
                 {
-                    <div class="form-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>@_gateError</div>
+                    <p class="acc-gate-help"><i class="bi bi-info-circle" aria-hidden="true"></i>Forgot your PIN, or wrong birthday on file? Contact AMS.</p>
                 }
-                <div class="acc-gate-actions">
-                    <button type="button" class="btn btn-light btn-lg" @onclick="() => { _confirming = null; _gateError = null; }" disabled="@_busy">Back</button>
-                    <button type="button" class="btn btn-accent btn-lg" @onclick="SaveFirstTimeAsync" disabled="@(_busy || !_iAmPerson)">
-                        @if (_busy) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-                        Save and view
-                    </button>
-                </div>
+                else
+                {
+                    <p class="acc-gate-help"><i class="bi bi-info-circle" aria-hidden="true"></i>First time here? After your birthday, you'll create a @AccountabilityPin.Length-digit PIN so only you can open this page.</p>
+                }
             }
             else
             {
-                <h2 id="acc-gate-title">Set your birthday</h2>
-                <p class="acc-gate-lede">First time here, <strong>@_person?.FullName</strong>? Enter your birthday once. You'll use it every time you open your accountability, so nobody else can see it.</p>
-                <form class="acc-gate-form" @onsubmit="NextFirstTime">
-                    <label class="form-label" for="acc-bday">Your birthday</label>
-                    <DatePicker TValue="DateTime?" Id="acc-bday" @bind-Value="_bday" Placeholder="Choose your birthday"
-                                Min="BirthdayHash.Earliest(Today).ToDateTime(TimeOnly.MinValue)" Max="BirthdayHash.Latest(Today).ToDateTime(TimeOnly.MinValue)"
-                                OpenAt="Today.AddYears(-30).ToDateTime(TimeOnly.MinValue)" StartWithYears="true" HideToday="true" Disabled="@_busy" />
-                    @if (_gateError is not null)
-                    {
-                        <div class="form-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>@_gateError</div>
-                    }
-                    <button type="submit" class="btn btn-accent btn-lg w-100" disabled="@(_bday is null)">Next</button>
-                </form>
-                <p class="acc-gate-help is-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Only @_person?.FullName should do this. Once saved, it can only be changed by AMS.</p>
+                @* This is shown when AMS hasn't saved a birthday yet. Visitors can't set one themselves,
+                   because anyone could pick another person's name and set a birthday for them. *@
+                <h2 id="acc-gate-title">Birthday not on file yet</h2>
+                <p class="acc-gate-lede">Before <strong>@_person?.FullName</strong>'s documents can be shown, AMS has to save the birthday in e-PINS.</p>
+                <p class="acc-gate-help"><i class="bi bi-telephone" aria-hidden="true"></i>Please contact AMS and ask them to set your birthday for My accountability, then come back here.</p>
+                <button type="button" class="btn btn-outline-primary" @onclick="RefreshStatusAsync"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Check again</button>
             }
         </section>
     }
@@ -297,17 +327,20 @@
     private string _filter = "all";
     private bool _error;
 
-    // Birthday check
+    // Birthday and PIN check
     private BirthdayStatus? _status;
-    private string? _pass;              // set once the birthday matches, the PDF links use it
+    private string? _pass;              // set once the birthday (and PIN) match, the PDF links use it
     private DateTime? _bday;
-    private DateOnly? _confirming;      // first time: the birthday waiting to be confirmed
-    private bool _iAmPerson, _busy;
+    private string _pin = "", _pin2 = "";
+    private bool _showPin;
+    private DateOnly? _pinBirthday;     // first time: the birthday matched, now they create a PIN
+    private bool _busy;
     private string? _gateError;
     private Timer? _lockTimer;
     private readonly HashSet<uint> _picked = [];
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+    private string GateIcon => _status?.IsSet == false ? "bi-calendar-x" : _pinBirthday is not null ? "bi-key" : "bi-shield-lock";
     private static int MinutesLeft(DateTime? untilUtc) =>
         untilUtc is { } u ? Math.Max(1, (int)Math.Ceiling((u - DateTime.UtcNow).TotalMinutes)) : 0;
 
@@ -389,12 +422,12 @@
         _personId = uint.TryParse(value, out var id) ? id : null;
         Lock();
         _filter = "all";
-        // I keep the person in the address, but the birthday is still asked every time.
+        // I keep the person in the address, but the birthday and PIN are still asked every time.
         Nav.NavigateTo(_personId is null ? "/my-accountability" : $"/my-accountability?person={_personId}", replace: true);
         await RefreshStatusAsync();
     }
 
-    // Birthday check
+    // Birthday and PIN check
 
     private async Task RefreshStatusAsync()
     {
@@ -411,27 +444,48 @@
 
     private async Task VerifyAsync()
     {
-        if (_personId is not { } person || _bday is not { } picked || _busy) return;
+        if (_personId is not { } person || _bday is not { } picked || _busy || _status is null) return;
         var bday = DateOnly.FromDateTime(picked);
+        var withPin = _status.HasPin;
+        if (withPin && !AccountabilityPin.IsWellFormed(_pin))
+        {
+            _gateError = $"Your PIN is {AccountabilityPin.Length} numbers.";
+            return;
+        }
         _busy = true;
         _gateError = null;
         try
         {
-            var result = await Gate.VerifyAsync(person, bday);
+            var result = await Gate.VerifyAsync(person, bday, withPin ? _pin : null);
             switch (result.Check)
             {
                 case BirthdayCheck.Ok:
                     await UnlockAsync(person);
                     break;
-                case BirthdayCheck.Wrong:
+                case BirthdayCheck.NeedsPin:
+                    _pinBirthday = bday;
                     _bday = null;
+                    _pin = _pin2 = "";
+                    _showPin = false;
+                    break;
+                case BirthdayCheck.PinRequired:
+                    // A PIN was made since this page loaded, so I show the PIN box too
+                    _status = _status with { HasPin = true };
+                    _gateError = "Enter your PIN too.";
+                    break;
+                case BirthdayCheck.Wrong:
+                    // I don't say which one was wrong, so a guesser can't find the birthday first
+                    var what = withPin ? "The birthday or PIN doesn't match." : "That birthday doesn't match.";
+                    _bday = null;
+                    _pin = "";
                     _gateError = result.TriesLeft == 1
-                        ? "That birthday doesn't match. You have 1 more try before it's locked for 15 minutes."
-                        : $"That birthday doesn't match. {result.TriesLeft} tries left.";
+                        ? $"{what} You have 1 more try before it's locked for 15 minutes."
+                        : $"{what} {result.TriesLeft} tries left.";
                     break;
                 case BirthdayCheck.Locked:
                     _bday = null;
-                    _status = new BirthdayStatus(true, result.LockedUntilUtc);
+                    _pin = "";
+                    _status = _status with { IsSet = true, LockedUntilUtc = result.LockedUntilUtc };
                     break;
                 default:
                     await RefreshStatusAsync();
@@ -446,44 +500,46 @@
         finally { _busy = false; }
     }
 
-    private void NextFirstTime()
+    private async Task CreatePinAsync()
     {
-        _gateError = null;
-        if (_bday is not { } picked) return;
-        var bday = DateOnly.FromDateTime(picked);
-        if (bday < BirthdayHash.Earliest(Today) || bday > BirthdayHash.Latest(Today))
+        if (_personId is not { } person || _pinBirthday is not { } bday || _busy) return;
+        if (AccountabilityPin.Problem(_pin, bday) is { } problem)
         {
-            _gateError = "Check the year of your birthday.";
+            _gateError = problem;
             return;
         }
-        _confirming = bday;
-        _iAmPerson = false;
-    }
-
-    private async Task SaveFirstTimeAsync()
-    {
-        if (_personId is not { } person || _confirming is not { } bday || !_iAmPerson || _busy) return;
+        if (_pin2 != _pin)
+        {
+            _gateError = "The two PINs don't match. Type the same PIN in both boxes.";
+            _pin2 = "";
+            return;
+        }
         _busy = true;
         _gateError = null;
         try
         {
-            if (await Gate.SetFirstTimeAsync(person, bday))
+            switch (await Gate.CreatePinAsync(person, bday, _pin))
             {
-                await UnlockAsync(person);
-            }
-            else
-            {
-                // Someone saved it just now, so I ask for the birthday instead
-                _confirming = null;
-                _bday = null;
-                await RefreshStatusAsync();
-                _gateError = "A birthday was already saved for this name. Enter it below, or contact AMS if it wasn't you.";
+                case PinSave.Saved:
+                    await UnlockAsync(person);
+                    break;
+                case PinSave.AlreadySet:
+                    // Someone made a PIN for this name a moment ago, maybe in another tab
+                    Lock();
+                    await RefreshStatusAsync();
+                    _gateError = "A PIN was already made for this name. Enter it below, or contact AMS if it wasn't you.";
+                    break;
+                default:
+                    Lock();
+                    await RefreshStatusAsync();
+                    _gateError = "AMS changed the birthday on file just now. Enter your birthday again.";
+                    break;
             }
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Saving the birthday of personnel {Id} failed", person);
-            _gateError = "The birthday couldn't be saved. Check your connection and try again.";
+            Log.LogError(ex, "Saving the PIN of personnel {Id} failed", person);
+            _gateError = "The PIN couldn't be saved. Check your connection and try again.";
         }
         finally { _busy = false; }
     }
@@ -492,7 +548,9 @@
     {
         _pass = Gate.IssuePass(person);
         _bday = null;
-        _confirming = null;
+        _pin = _pin2 = "";
+        _showPin = false;
+        _pinBirthday = null;
         _gateError = null;
         // I lock the page again when the pass runs out, so a page left open doesn't stay visible
         _lockTimer?.Dispose();
@@ -514,7 +572,9 @@
         _unfiled = [];
         _picked.Clear();
         _bday = null;
-        _confirming = null;
+        _pin = _pin2 = "";
+        _showPin = false;
+        _pinBirthday = null;
         _gateError = null;
         _lockTimer?.Dispose();
         _lockTimer = null;

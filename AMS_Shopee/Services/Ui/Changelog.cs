@@ -17,6 +17,19 @@ public static class Changelog
 
     public static readonly IReadOnlyList<Release> Releases =
     [
+        new("1.17", new DateOnly(2026, 12, 7), "Your own PIN for My accountability",
+        [
+            new(ChangeKind.New, "My accountability now asks for a 6-digit PIN as well as your birthday, because others may know your birthday. The first time, you create the PIN yourself after your birthday matches. AMS can't see it."),
+            new(ChangeKind.Improved, "Forgot your PIN? Ask AMS to reset it, then create a new one on My accountability."),
+        ]),
+
+        new("1.16", new DateOnly(2026, 10, 24), "Safer My accountability",
+        [
+            new(ChangeKind.Improved, "Birthdays for My accountability are now set only by AMS. If yours isn't on file yet, contact AMS."),
+            new(ChangeKind.Fixed, "Changing your password keeps you signed in."),
+            new(ChangeKind.Fixed, "Open catalog pages update right away when AMS changes an item's colors or MFD/EXP dates."),
+        ]),
+
         new("1.15", new DateOnly(2026, 10, 21), "Choose colors",
         [
             new(ChangeKind.New, "Items that come in colors (ballpens, folders…) let you choose how many of each color. The colors are written on your requisition slip."),

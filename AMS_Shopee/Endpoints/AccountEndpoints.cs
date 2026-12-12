@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Antiforgery;
 using System.Security.Claims;
 using AMS_Shopee.Data;
 using AMS_Shopee.Data.Entities;
+using AMS_Shopee.Services.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,7 +34,7 @@ public static class AccountEndpoints
         var group = app.MapGroup("/account");
 
         group.MapPost("/login", async ([FromForm] LoginForm f, HttpContext http,
-                                       IDbContextFactory<AmsDbContext> dbFactory, TimeProvider clock) =>
+                                       IDbContextFactory<AmsDbContext> dbFactory, TimeProvider clock, IWebHostEnvironment env) =>
         {
             var back = SafeLocal(f.ReturnUrl);
             var username = f.Username.Trim();
@@ -46,7 +49,15 @@ public static class AccountEndpoints
                 return Results.LocalRedirect(Append(back, "login=locked"));
 
             var ok = user is not null && user.IsActive != false && PasswordMatches(f.Password, user.PasswordHash);
-            db.LoginAttempts.Add(new LoginAttempt { Username = username, IpAddress = ip, WasSuccessful = ok });
+            // The shared starting password of the sample office accounts is public, so it can't sign in.
+            // AMS has to reset the account first. Only someone who typed that password sees this message.
+            var samplePassword = ok && !env.IsDevelopment() && PasswordRules.HasSamplePassword(user!.PasswordHash);
+            db.LoginAttempts.Add(new LoginAttempt { Username = username, IpAddress = ip, WasSuccessful = ok && !samplePassword });
+            if (samplePassword)
+            {
+                await db.SaveChangesAsync();
+                return Results.LocalRedirect(Append(back, "login=setup"));
+            }
 
             if (!ok)
             {
@@ -70,37 +81,55 @@ public static class AccountEndpoints
             });
             await db.SaveChangesAsync();
 
-            await SignInAsync(http, user, f.RememberMe);
+            await SignInAsync(http, user, f.RememberMe, SignedOutSessions.NewId());
 
             if (f.PendingItemId is uint itemId)
                 back = Append(back, $"add={itemId}&qty={Math.Max(1, f.PendingQty ?? 1)}");
             return Results.LocalRedirect(back);
         }).RequireRateLimiting("login");
 
-        group.MapGet("/refresh", async (HttpContext http, IDbContextFactory<AmsDbContext> dbFactory, string? returnUrl) =>
+        // This gives a fresh login cookie with the latest account details.
+        // Right after a password change, Change password sends a short signed note ("changed"),
+        // because the old cookie may already be rejected for its old password stamp.
+        // Without a note, the person has to be logged in as usual.
+        group.MapGet("/refresh", async (HttpContext http, IDbContextFactory<AmsDbContext> dbFactory,
+                                        IDataProtectionProvider protection, string? returnUrl, string? changed) =>
         {
-            if (!uint.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+            var note = AMS_Shopee.Services.Security.SessionGuard.ReadPasswordChangedNote(protection, changed);
+            uint id;
+            if (note is { } n) id = n.UserId;
+            else if (!uint.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out id))
                 return Results.LocalRedirect("/");
+
             await using var db = await dbFactory.CreateDbContextAsync();
             var user = await db.Users.Include(u => u.Office).AsNoTracking().FirstOrDefaultAsync(u => u.UserId == id);
-            if (user is null || user.IsActive == false)
+            if (user is null || user.IsActive == false
+                || (note is { } c && c.Stamp != AMS_Shopee.Services.Security.SessionGuard.PasswordStamp(user.PasswordHash)))
             {
                 await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 return Results.LocalRedirect("/");
             }
-            var existing = await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            await SignInAsync(http, user, existing.Properties?.IsPersistent ?? false);
+            var keep = note?.KeepSignedIn
+                ?? (await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme)).Properties?.IsPersistent
+                ?? false;
+            await SignInAsync(http, user, keep, http.User.FindFirstValue(SignedOutSessions.Claim) ?? SignedOutSessions.NewId());
             return Results.LocalRedirect(SafeLocal(returnUrl));
-        }).RequireAuthorization();
+        });
 
-        group.MapPost("/logout", async (HttpContext http) =>
+        group.MapPost("/logout", async (HttpContext http, IAntiforgery antiforgery, IDbContextFactory<AmsDbContext> dbFactory, ILoggerFactory logs) =>
         {
+            // The sign-out form sends the form token, so another website can't sign people out.
+            if (!await antiforgery.IsRequestValidAsync(http)) return Results.LocalRedirect("/");
+            // Copies of this sign-in cookie stop working too (Services/Security/SignedOutSessions.cs)
+            await using (var db = await dbFactory.CreateDbContextAsync())
+                await SignedOutSessions.RecordAsync(db, http.User.FindFirstValue(SignedOutSessions.Claim), logs.CreateLogger("AMS_Shopee.SignOut"));
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.LocalRedirect("/");
+            return Results.LocalRedirect("/?logout=done");   // SignInNotice shows the check
         });
     }
 
-    private static Task SignInAsync(HttpContext http, User user, bool keepSignedIn)
+    // sessionId: a new one at sign-in, the same one when the cookie is only refreshed (see SignedOutSessions)
+    private static Task SignInAsync(HttpContext http, User user, bool keepSignedIn, string sessionId)
     {
         var claims = new List<Claim>
         {
@@ -112,6 +141,8 @@ public static class AccountEndpoints
             new("can_requisition", user.Office?.CanRequisition == true ? "1" : "0"),
             new("must_change_password", user.RequirePasswordChange ? "1" : "0"),
             new(AMS_Shopee.Services.Security.SessionGuard.StampClaim, AMS_Shopee.Services.Security.SessionGuard.PasswordStamp(user.PasswordHash)),
+            new(AMS_Shopee.Services.Security.SessionGuard.KeepClaim, keepSignedIn ? "1" : "0"),
+            new(SignedOutSessions.Claim, sessionId),
         };
         return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),

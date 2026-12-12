@@ -4,7 +4,6 @@
 @inject RequisitionService Requisitions
 @inject CartState CartBadge
 @inject ModalService Modal
-@inject ToastService Toast
 @inject AddToCartFlow Flow
 @inject NavigationManager Nav
 @inject ILogger<Cart> Log
@@ -221,16 +220,23 @@
                         </div>
 
                         <div class="mb-4">
-                            <label class="form-label" for="ris-requester">Requested by</label>
+                            <label class="form-label" for="ris-requester">Requested by <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
                             @if (_cart.Personnel.Count > 0)
                             {
                                 <PersonnelPicker Id="ris-requester" Options="_cart.Personnel"
-                                                 @bind-Value="_requestedByValue"
-                                                 Placeholder="Leave blank (sign on the printed slip)" />
+                                                 @bind-Value="_requestedByValue" @bind-Value:after="() => _requesterError = null"
+                                                 Required="true" Invalid="_requesterError is not null"
+                                                 DescribedBy="@(_requesterError is null ? null : "ris-requester-error")"
+                                                 Placeholder="Choose who is requesting" />
+                                @if (_requesterError is not null)
+                                {
+                                    <div class="invalid-feedback d-block" id="ris-requester-error">@_requesterError</div>
+                                }
+                                <div class="form-text">This appears in the Requested by line of the RIS.</div>
                             }
                             else
                             {
-                                <p class="form-text mt-0">No personnel are listed for @_cart.OfficeAcronym yet, so this stays blank for signing on the printed slip. AMS can add your office's personnel.</p>
+                                <p class="form-text mt-0 @(_requesterError is null ? "" : "text-danger")">No personnel are listed for @_cart.OfficeAcronym yet, and Requested by is required. Ask AMS to add your office's personnel, then come back to submit.</p>
                             }
                         </div>
 
@@ -283,7 +289,7 @@
     private int? _highlight;
     private uint? _busyItem;
     private string _purpose = "";
-    private string? _purposeError;
+    private string? _purposeError, _requesterError;
     private string _requestedByValue = "";   // value of the <select>, "" means blank
     private uint? _requestedBy => uint.TryParse(_requestedByValue, out var id) ? id : null;
     private string _receivedByValue = "";
@@ -333,7 +339,7 @@
         catch (Exception ex)
         {
             Log.LogError(ex, "Cart failed to load");
-            await Modal.ErrorAsync("Your cart couldn't load", "Check your connection, then reload the page.");
+            Modal.Fail("Your cart couldn't load", "Check your connection, then reload the page.");
         }
     }
 
@@ -418,7 +424,7 @@
         try
         {
             await Requisitions.RemoveFromCartAsync(_user, line.ItemId);
-            Toast.Show($"Removed {line.Name} from your cart.", ModalVariant.Info);
+            Modal.Success($"Removed {line.Name} from your cart.");
         }
         finally
         {
@@ -431,9 +437,11 @@
     private async Task SubmitAsync()
     {
         if (_cart is null || _user is null) return;
-        if (string.IsNullOrWhiteSpace(_purpose))
+        // Purpose and Requested by are required on the RIS
+        _purposeError = string.IsNullOrWhiteSpace(_purpose) ? "State the purpose. It's required on the requisition slip." : null;
+        _requesterError = SelectedPersonnel is null ? "Choose who is requesting. It's required on the requisition slip." : null;
+        if (_purposeError is not null || _requesterError is not null)
         {
-            _purposeError = "State the purpose. It's required on the requisition slip.";
             _mobileSlip = false;
             return;
         }
@@ -461,10 +469,10 @@
 
         _purpose = "";
         _requestedByValue = "";
+        _requesterError = null;
         _receivedByValue = "";
         await CartBadge.RefreshAsync();
-        Toast.Show($"{result.Message} Follow it here until AMS releases the items.");
-        try { await JS.InvokeVoidAsync("amsMotion.success", "Requisition submitted"); } catch (JSException) { }
+        Modal.Success(result.Message, "Follow it here until AMS releases the items.");
         Nav.NavigateTo($"/my-requisitions/{result.RisId}");
     }
 
@@ -472,7 +480,7 @@
         <dl>
             <dt>Office</dt><dd>@_cart!.Office</dd>
             <dt>Purpose</dt><dd>@_purpose</dd>
-            <dt>Requested by</dt><dd>@(SelectedPersonnel?.FullName ?? "To be signed on the printed slip")</dd>
+            <dt>Requested by</dt><dd>@SelectedPersonnel?.FullName</dd>
             <dt>Received by</dt><dd>@(SelectedReceiver?.FullName ?? "To be chosen before printing")</dd>
         </dl>
         <ul>

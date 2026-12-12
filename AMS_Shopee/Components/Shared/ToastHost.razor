@@ -5,7 +5,15 @@
     @foreach (var t in Toasts.Items.ToArray())
     {
         <div class="toast-pill toast-@t.Variant.ToString().ToLowerInvariant()" @key="t.Id">
-            <i class="bi @(t.Variant == ModalVariant.Success ? "bi-check-circle-fill" : "bi-info-circle-fill")" aria-hidden="true"></i>
+            @if (t.Variant == ModalVariant.Success)
+            {
+                @* draws itself, like the bigger check after saving (Modals/ReusableModal) *@
+                <svg class="toast-check" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" /><path d="M15.5 27.5l7 7 14-15" /></svg>
+            }
+            else
+            {
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+            }
             <span>@t.Text</span>
             <button type="button" class="toast-close" aria-label="Dismiss" @onclick="() => Toasts.Dismiss(t.Id)">
                 <i class="bi bi-x" aria-hidden="true"></i>

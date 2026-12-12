@@ -9,6 +9,16 @@
     @Body
 </main>
 
+<footer class="site-foot">
+    <div class="container-xl site-foot-inner">
+        <span>&copy; @TimeZoneInfo.ConvertTime(DateTime.UtcNow, AMS_Shopee.Services.PhZone.Manila).Year Asset Management Section, DepEd NCR</span>
+        <CreditLine />
+    </div>
+</footer>
+
+@* The X or the check after logging in or out *@
+<SignInNotice />
+
 <SuggestionFab />
 @* Back to top button (ui.js shows it after scrolling down) *@
 <button type="button" class="scroll-top" data-scroll-top aria-label="Back to top" title="Back to top"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>

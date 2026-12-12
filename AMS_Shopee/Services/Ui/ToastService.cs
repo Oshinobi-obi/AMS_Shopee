@@ -13,7 +13,7 @@ public sealed class ToastService
     public IReadOnlyList<ToastMessage> Items => _items;
     public event Action? Changed;
 
-    public void Show(string text, ModalVariant variant = ModalVariant.Success, int milliseconds = 3500)
+    public void Show(string text, ModalVariant variant = ModalVariant.Success, int milliseconds = 3000)
     {
         var toast = new ToastMessage(Guid.NewGuid(), text, variant);
         _items.Add(toast);

@@ -152,7 +152,7 @@ public sealed class RisEventFeed(IDbContextFactory<AmsDbContext> dbFactory, ILog
                FROM announcements)) AS CHAR CHARACTER SET utf8mb4) AS Value");
         yield return ("season", $@"SELECT CAST(IFNULL((SELECT setting_value FROM system_settings WHERE setting_key = 'ui.season'), '') AS CHAR CHARACTER SET utf8mb4) AS Value");
         yield return ("catalog", $@"SELECT CAST(CONCAT(COUNT(*), ':', COALESCE(SUM(stock_on_hand), 0), ':',
-            COALESCE(SUM(CRC32(CONCAT_WS('|', item_id, item_name, IFNULL(specifications, ''), unit_price, reorder_level, is_active, IFNULL(image_path, ''), IFNULL(category_id, 0), is_perishable, IFNULL(manufactured_on, ''), IFNULL(expires_on, '')))), 0)) AS CHAR CHARACTER SET utf8mb4) AS Value
+            COALESCE(SUM(CRC32(CONCAT_WS('|', item_id, item_name, IFNULL(specifications, ''), unit_price, reorder_level, is_active, IFNULL(image_path, ''), IFNULL(category_id, 0), is_perishable, IFNULL(manufactured_on, ''), IFNULL(expires_on, ''), mfd_month_only, exp_month_only, IFNULL(color_options, '')))), 0)) AS CHAR CHARACTER SET utf8mb4) AS Value
             FROM supply_items");
         yield return ("appcse", $@"SELECT CAST(CONCAT(COUNT(*), ':', COALESCE(SUM(allocated_qty), 0), ':', COALESCE(SUM(issued_qty), 0)) AS CHAR CHARACTER SET utf8mb4) AS Value FROM app_cse_allocations");
         yield return ("suggestions", $@"SELECT CAST(CONCAT(COUNT(*), ':', COALESCE(SUM(CRC32(CONCAT_WS('|', suggestion_id, status, IFNULL(admin_response, '')))), 0)) AS CHAR CHARACTER SET utf8mb4) AS Value FROM supply_suggestions");

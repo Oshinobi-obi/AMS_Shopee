@@ -25,7 +25,7 @@ public static class HelpContent
                 "username register sign up login"),
             new("first-login", "Why do I have to change my password the first time I log in?",
                 "The starting password is given by AMS, so the system asks you to choose your own before you continue. " +
-                "Use at least 8 characters with both letters and numbers, and don't share it outside your office.\n\n" +
+                "Use at least 8 characters with both letters and numbers, avoid common words like \"password\" or \"welcome\", and don't share it outside your office.\n\n" +
                 "You can change it again anytime: click your office name at the top right, then Change password.",
                 "password change first time"),
             new("locked", "I typed the wrong password several times and now I can't log in.",

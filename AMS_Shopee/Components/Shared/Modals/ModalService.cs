@@ -7,6 +7,8 @@
 //                                "Remove item", variant: ModalVariant.Danger)) { ... }
 //   var reason = await Modal.PromptAsync("Reject RIS 2026-10-0004", "Tell the office what to fix.",
 //                                        "Reason", "Reject request", minLength: 10);
+//   Modal.Success("Delivery recorded", "Stock went up by 20 reams.");   // a check, closes by itself after 3 seconds
+//   Modal.Fail("Couldn't save", "Check your connection and try again.");  // an X, closes by itself after 3 seconds
 //   await Modal.ShowComponentAsync<LoginForm>("Log in to continue",
 //                                        new() { ["ReturnUrl"] = "/" + Nav.ToBaseRelativePath(Nav.Uri), ["PendingItemId"] = id });
 
@@ -40,6 +42,9 @@ public sealed class ModalOptions
     /// or an error message to keep it open and show the error inside.
     /// I use this so "Approve request?" can show a spinner and show errors right there.
     public Func<string?, Task<string?>>? OnConfirmAsync { get; init; }
+
+    /// Set for the check (Success) and the X (Danger): the box has no buttons and closes by itself after this long.
+    public TimeSpan? CloseAfter { get; init; }
 
     // Custom component mode (login form, suggestion form, item details)
     public Type? ComponentType { get; init; }
@@ -113,9 +118,43 @@ public sealed class ModalService
         string buttonText = "OK")
         => ShowAsync(new() { Title = title, Message = message, Variant = variant, ConfirmText = buttonText });
 
-    public Task SuccessAsync(string title, string message) => AlertAsync(title, message, ModalVariant.Success, "Done");
-    public Task ErrorAsync(string title, string message)   => AlertAsync(title, message, ModalVariant.Danger, "Got it");
+    /// How long the check and the X stay up.
+    public static readonly TimeSpan ResultTime = TimeSpan.FromSeconds(3);
+
+    /// A check that draws itself and closes by itself after 3 seconds. The page doesn't wait for it.
+    public void Success(string title, string? message = null) => ShowResult(ModalVariant.Success, title, message);
+
+    /// An X that draws itself and closes by itself after 3 seconds. The page doesn't wait for it.
+    public void Fail(string title, string? message = null) => ShowResult(ModalVariant.Danger, title, message);
+
+    private void ShowResult(ModalVariant variant, string title, string? message)
+    {
+        // Success("Settings saved. New requisitions use them from now on.") shows the first sentence as the
+        // title and the rest under it, so a service's message can be passed as it is
+        if (message is null && FirstSentenceEnd(title) is var cut and > 0)
+            (title, message) = (title[..cut], title[(cut + 2)..]);
+        title = title.TrimEnd('.');
+
+        // A new result replaces the one still showing, so they don't pile up
+        foreach (var old in _stack.Where(m => m.Options.CloseAfter is not null).ToArray()) Close(old, ModalResult.Cancel);
+        _ = ShowAsync(new()
+        {
+            Title = title, Message = message, Variant = variant,
+            ConfirmText = "", CloseAfter = ResultTime,
+        });
+    }
+
     public Task WarningAsync(string title, string message) => AlertAsync(title, message, ModalVariant.Warning, "Got it");
+
+    /// Where the first sentence ends: a ". " followed by a capital letter (so "Stock no. 5" isn't cut).
+    private static int FirstSentenceEnd(string text)
+    {
+        for (var i = text.IndexOf(". ", StringComparison.Ordinal); i > 0; i = text.IndexOf(". ", i + 1, StringComparison.Ordinal))
+        {
+            if (i + 2 < text.Length && char.IsUpper(text[i + 2])) return i;
+        }
+        return -1;
+    }
 
     public async Task<string?> PromptAsync(string title, string message, string inputLabel,
         string confirmText, int minLength = 0, ModalVariant variant = ModalVariant.Danger,

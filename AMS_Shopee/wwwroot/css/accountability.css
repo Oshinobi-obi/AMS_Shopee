@@ -166,3 +166,8 @@ html[data-theme="dark"] .acc-chip-count { background: rgb(255 255 255 / .1); }
 html[data-theme="dark"] .acc-gate h2, html[data-theme="dark"] .acc-gate-date { color: var(--ink); }
 html[data-theme="dark"] .acc-check { background: rgb(21 26 48 / .92); }
 .acc-gate .datepicker-toggle { min-height: 50px; font-size: 1.0625rem; }
+
+/* PIN boxes (database update 021) */
+.acc-gate .acc-pin { font-size: 1.375rem; letter-spacing: .45em; font-variant-numeric: tabular-nums; text-align: center; padding-left: 1.2em; }
+.acc-gate .acc-pin::placeholder { letter-spacing: normal; }
+.acc-pin-hint { margin: -.15rem 0 0; color: var(--muted); font-size: .8125rem; }

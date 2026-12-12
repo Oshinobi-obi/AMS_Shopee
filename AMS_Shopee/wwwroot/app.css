@@ -418,10 +418,18 @@ html[data-theme="dark"] .detail-media.has-photo { background: #fff; }
 }
 .toast-pill span { flex: 1; }
 .toast-success .bi:first-child { color: #6fd39a; }
+.toast-check { flex: none; width: 1.4rem; height: 1.4rem; overflow: visible; }
+.toast-check circle, .toast-check path { fill: none; stroke: #6fd39a; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.toast-check circle { stroke-dasharray: 145; stroke-dashoffset: 145; animation: toast-draw .45s ease-out forwards; }
+.toast-check path { stroke-width: 6; stroke-dasharray: 36; stroke-dashoffset: 36; animation: toast-draw .3s .35s ease-out forwards; }
+@keyframes toast-draw { to { stroke-dashoffset: 0; } }
 .toast-close { border: 0; background: none; color: #fff; opacity: .7; font-size: 1.25rem; line-height: 1; }
 .toast-close:hover { opacity: 1; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .toast-pill { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .toast-pill { animation: none; }
+    .toast-check * { animation-duration: .01ms !important; animation-delay: 0s !important; }
+}
 
 /* Inner pages: smaller navy header */
 .page-head {
@@ -1067,6 +1075,25 @@ html.is-scrolled .ann-stack .ann-list { padding-top: .5rem; padding-bottom: .5re
 @media (max-width: 575.98px) { .scroll-top { right: .75rem; bottom: 4.25rem; width: 42px; height: 42px; } }
 @media (prefers-reduced-motion: reduce) { .scroll-top { transition: none; } }
 @media print { .scroll-top { display: none !important; } }
+
+/* Footer on every page, with who made the site (Components/Shared/CreditLine.razor).
+   The Suggest button and the back to top button float at the bottom right, so the text stays on the
+   left, and on phones the footer leaves room under and beside it for them. */
+.site-foot { border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: .8125rem; }
+.site-foot-inner { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding-top: 1rem; padding-bottom: 1.25rem; }
+.credit { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.credit-mark {
+    width: 1.75rem; height: 1.75rem; flex: none; border-radius: 50%;
+    display: grid; place-items: center; background: var(--brand-deep); color: #fff; font-size: .85rem;
+}
+.credit strong { color: var(--ink); font-weight: 600; }
+.credit-office {
+    display: inline-flex; align-items: center; gap: .3rem;
+    background: var(--brand-tint); color: var(--brand); border: 1px solid var(--line);
+    border-radius: 2rem; padding: .1rem .65rem; font-weight: 600;
+}
+@media (max-width: 767.98px) { .site-foot-inner { padding-bottom: 4.75rem; padding-right: 4rem; } }
+@media print { .site-foot { display: none !important; } }
 
 /* Calendar (DatePicker), my replacement for the browser's plain date box */
 .datepicker { position: relative; }

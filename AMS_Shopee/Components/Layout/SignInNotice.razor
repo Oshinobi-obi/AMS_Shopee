@@ -1,0 +1,49 @@
+@* Shows how logging in or out went, on whatever page it happened (it sits in MainLayout).
+   AccountEndpoints sends people back with ?login=failed|locked|busy|setup or ?logout=done:
+   - log in didn't work: an X that draws itself, over the log in form opened again with the reason
+   - logged out: a check that draws itself
+   Both close by themselves after 3 seconds (Modal.Success and Modal.Fail). *@
+@using Microsoft.AspNetCore.WebUtilities
+@inject ModalService Modal
+@inject AddToCartFlow Flow
+@inject NavigationManager Nav
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        var login = query.TryGetValue("login", out var l) ? l.ToString() : null;
+        var logout = query.TryGetValue("logout", out var o) ? o.ToString() : null;
+
+        if (logout == "done")
+        {
+            ClearQuery();
+            Modal.Success("Logged out", "You've been logged out of e-SRS. Items in your cart stay saved.");
+            return;
+        }
+
+        string? reason = login switch
+        {
+            "failed" => "Incorrect username or password.",
+            "locked" => "Too many failed attempts. Try again in 15 minutes.",
+            "busy" => "Too many log in attempts from this computer. Wait 5 minutes, then try again.",
+            "setup" => "This account still has its first sample password, which isn't safe to use. Ask AMS to reset the password, then log in with the new one.",
+            _ => null,
+        };
+        if (reason is null) return;
+
+        ClearQuery();
+        // The form opens first and the X shows on top of it, so it's ready to try again when the X closes
+        var form = Flow.ShowLoginAsync(null, 1, reason);
+        Modal.Fail("Couldn't log in", reason);
+        await form;
+    }
+
+    private void ClearQuery() =>
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["login"] = null, ["logout"] = null,
+        }), replace: true);
+}

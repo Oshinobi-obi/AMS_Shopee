@@ -101,6 +101,8 @@ builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<CartState>();
 builder.Services.AddScoped<AddToCartFlow>();
 
+builder.AddSecurityOptions();   // HSTS for a year, form-protection cookie only over HTTPS
+
 var app = builder.Build();
 
 // HTTP pipeline
@@ -116,18 +118,8 @@ if (!app.Configuration.GetValue("Auth:AllowHttpCookies", false))
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-// Security headers on every response
-app.Use(async (context, next) =>
-{
-    var h = context.Response.Headers;
-    h["X-Content-Type-Options"] = "nosniff";                         // browsers shouldn't guess file types
-    h["X-Frame-Options"] = "SAMEORIGIN";                             // other websites can't show this site in a frame
-    h["Content-Security-Policy"] = "frame-ancestors 'self'";
-    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
-    h["Cross-Origin-Opener-Policy"] = "same-origin";
-    await next();
-});
+// No caching of the pages, and the security headers (Services/Security/SecurityHeaders.cs)
+app.UseSecurityHeaders();
 
 app.UseAntiforgery();
 
@@ -136,19 +128,21 @@ app.MapAccountEndpoints();
 app.MapRisEndpoints();
 app.MapAccountabilityEndpoints();
 // Live update status (open /live/status while logged in)
-// Shows if the 5-second watcher is running and the last error, if there is one.
-app.MapGet("/live/status", (AMS_Shopee.Services.Live.RisEventFeed feed) =>
+// Shows if the 5-second watcher is running. Every office can open it, so the error text itself
+// (which can name the server or database) only shows on a developer's PC. It's always in the site's log.
+app.MapGet("/live/status", (AMS_Shopee.Services.Live.RisEventFeed feed, IWebHostEnvironment env) =>
 {
     static string? Ph(DateTime? utc) => utc is { } u ? TimeZoneInfo.ConvertTimeFromUtc(u, AMS_Shopee.Services.PhZone.Manila).ToString("yyyy-MM-dd hh:mm:ss tt") : null;
     var running = feed.LastCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromSeconds(30);
     return Results.Json(new
     {
         running,
-        meaning = running ? "Live updates are working." : "The watcher has not checked in the last 30 seconds. Restart the site and see lastError.",
+        meaning = running ? "Live updates are working." : "The watcher has not checked in the last 30 seconds. Restart the site and check its log.",
         lastCheck = Ph(feed.LastCheckUtc),
         lastChange = Ph(feed.LastChangeUtc),
         lastChangedAreas = feed.LastChangedAreas,
-        lastError = feed.LastError,
+        hasError = feed.LastError is not null,
+        lastError = env.IsDevelopment() ? feed.LastError : null,
         lastErrorAt = Ph(feed.LastErrorUtc),
         watching = feed.Signatures.Keys.OrderBy(k => k).ToArray(),
     });

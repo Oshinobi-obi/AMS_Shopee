@@ -56,7 +56,7 @@ public sealed class AddToCartFlow(
         catch (Exception ex)
         {
             log.LogError(ex, "Add to cart failed for item {ItemId}", itemId);
-            await modal.ErrorAsync("Couldn't add the item",
+            modal.Fail("Couldn't add the item",
                 "Your cart wasn't changed because of a connection problem. Please try again.");
             return false;
         }

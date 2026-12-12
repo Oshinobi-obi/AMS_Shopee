@@ -1,4 +1,5 @@
-// This is the main requisition logic: checking the cart, submitting the RIS, approving and rejecting.
+// This is the main requisition logic: checking the cart, submitting, cancelling and requesting again.
+// Approving and rejecting happen in e-PINS, not here.
 // It follows the scaffolded entities in Data/Entities (uint ids, bool? flags,
 // RisItems / RisStatusHistories names).
 // It's registered as Scoped in Program.cs and uses IDbContextFactory so every operation
@@ -57,12 +58,10 @@ public sealed record CurrentUser(uint UserId, string Role, uint? OfficeId, bool 
 
 public sealed class RequisitionService(
     IDbContextFactory<AmsDbContext> dbFactory,
-    TimeProvider clock,
-    ILogger<RequisitionService> log)
+    TimeProvider clock)
 {
     private const string Pending  = "PendingApproval";
     private const string Approved = "ApprovedForIssuance";
-    private const string Rejected = "Rejected";
 
     private static readonly TimeZoneInfo Manila = AMS_Shopee.Services.PhZone.Manila;
     private DateTime NowPh => TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Manila).DateTime;
@@ -353,6 +352,7 @@ public sealed class RequisitionService(
     {
         if (!u.IsOffice) return new(false, "Only office accounts can submit requisitions.");
         if (string.IsNullOrWhiteSpace(purpose)) return new(false, "Please state the purpose of this requisition.");
+        if (requestedByPersonnelId is null) return new(false, "Choose who is requesting. It's required on the requisition slip.");
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
@@ -440,145 +440,6 @@ public sealed class RequisitionService(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(true, $"Requisition {ris.RisNo} was submitted to AMS.", RisId: ris.RisId);
-    }
-
-    // 3. APPROVE (deducts warehouse stock and APP-CSE, all or nothing)
-    // <param name="issueQty">Optional quantity per line (ris_item_id to qty) for a partial issue.</param>
-    public async Task<OpResult> ApproveAsync(
-        CurrentUser admin, uint risId, IReadOnlyDictionary<uint, int>? issueQty,
-        uint? approvedByPersonnelId, uint? issuedByPersonnelId, CancellationToken ct = default)
-    {
-        if (!admin.IsAmsAdmin) return new(false, "Only AMS can approve requisitions.");
-
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT ris_id FROM ris_transactions WHERE ris_id = {risId} FOR UPDATE", ct);
-        var ris = await db.RisTransactions.Include(r => r.RisItems)
-            .SingleOrDefaultAsync(r => r.RisId == risId, ct);
-        if (ris is null) return new(false, "Requisition not found.");
-        if (ris.Status != Pending)
-            return new(false, $"{ris.RisNo} is already {Friendly(ris.Status)}. Refresh the queue.");
-
-        await LockOfficeAsync(db, ris.OfficeId, ct);
-        var budgetOfficeId = (await AppCseScope.ForAsync(db, ris.OfficeId, ct)).BudgetOfficeId;
-        var now = NowPh;
-        var shortfalls = new List<string>();
-
-        foreach (var line in ris.RisItems.OrderBy(i => i.ItemId))   // always lock in the same order so there are no deadlocks
-        {
-            var requested = (int)line.RequestedQty;
-            var qty = issueQty is not null && issueQty.TryGetValue(line.RisItemId, out var o) ? o : requested;
-            if (qty < 0 || qty > requested)
-                return new(false, $"Line {line.LineNo}: issue quantity must be between 0 and {requested}.");
-
-            line.IssuedQty = (uint)qty;
-            line.StockAvailable = qty > 0;
-            if (qty == 0) { line.Remarks ??= "Not available"; continue; }
-
-            // The deduction and the check happen in one step, the WHERE clause is the check.
-            var stockOk = await db.Database.ExecuteSqlInterpolatedAsync($@"
-                UPDATE supply_items SET stock_on_hand = stock_on_hand - {qty}
-                 WHERE item_id = {line.ItemId} AND stock_on_hand >= {qty}", ct);
-            if (stockOk == 0)
-            {
-                shortfalls.Add($"{line.StockNo} {line.ItemDescription}: not enough warehouse stock for {qty}.");
-                continue;
-            }
-
-            var quotaOk = await db.Database.ExecuteSqlInterpolatedAsync($@"
-                UPDATE app_cse_allocations SET issued_qty = issued_qty + {qty}
-                 WHERE office_id = {budgetOfficeId} AND item_id = {line.ItemId}
-                   AND fiscal_year = {ris.FiscalYear} AND issued_qty + {qty} <= allocated_qty", ct);
-            if (quotaOk == 0)
-            {
-                shortfalls.Add($"{line.StockNo} {line.ItemDescription}: exceeds the office's APP-CSE balance.");
-                continue;
-            }
-
-            var balanceAfter = await db.Database
-                .SqlQuery<int>($"SELECT stock_on_hand AS Value FROM supply_items WHERE item_id = {line.ItemId}")
-                .SingleAsync(ct);
-
-            db.StockMovements.Add(new StockMovement
-            {
-                ItemId = line.ItemId,
-                MovementType = "ISSUE",
-                Quantity = (uint)qty,
-                BalanceAfter = balanceAfter,
-                UnitCost = line.UnitCost,
-                ReferenceType = "RIS",
-                ReferenceNo = ris.RisNo,
-                RisId = ris.RisId,
-                OfficeId = ris.OfficeId,
-                PerformedBy = admin.UserId,
-                CreatedAt = now,
-            });
-        }
-
-        if (shortfalls.Count > 0)
-        {
-            await tx.RollbackAsync(ct);   // nothing is deducted unless everything works
-            return new(false, "Approval was not saved. Adjust the issue quantities and try again.", shortfalls);
-        }
-        if (ris.RisItems.All(i => i.IssuedQty == 0))
-            return new(false, "Every line is set to 0. Reject the request instead.");
-
-        ris.Status = Approved;
-        ris.ApprovedByUserId = admin.UserId;
-        ris.ApprovedByPersonnelId = approvedByPersonnelId ?? ris.ApprovedByPersonnelId;   // keep the default if nobody was picked
-        ris.IssuedByPersonnelId = issuedByPersonnelId;
-        ris.ApprovedAt = now;
-        ris.RisStatusHistories.Add(new RisStatusHistory
-        {
-            FromStatus = Pending, ToStatus = Approved, ChangedBy = admin.UserId, ChangedAt = now,
-        });
-        db.UserActivities.Add(new UserActivity
-        {
-            UserId = admin.UserId, ActivityType = "RIS_APPROVED", Description = $"Approved RIS {ris.RisNo}",
-        });
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        // I make the PDF AFTER the commit so the slow file work doesn't hold the row locks.
-        log.LogInformation("RIS {RisNo} approved by user {UserId}", ris.RisNo, admin.UserId);
-        return new(true, $"{ris.RisNo} is approved for issuance.", RisId: ris.RisId);
-    }
-
-    // 4. REJECT (a reason is required, the reserved quantity is released automatically)
-    public async Task<OpResult> RejectAsync(CurrentUser admin, uint risId, string reason, CancellationToken ct = default)
-    {
-        if (!admin.IsAmsAdmin) return new(false, "Only AMS can reject requisitions.");
-        reason = reason?.Trim() ?? "";
-        if (reason.Length is < 10 or > 1000)
-            return new(false, "Please give a reason of at least 10 characters so the office knows what to fix.");
-
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT ris_id FROM ris_transactions WHERE ris_id = {risId} FOR UPDATE", ct);
-
-        var ris = await db.RisTransactions.SingleOrDefaultAsync(r => r.RisId == risId, ct);
-        if (ris is null) return new(false, "Requisition not found.");
-        if (ris.Status != Pending)
-            return new(false, $"{ris.RisNo} is already {Friendly(ris.Status)}.");
-
-        var now = NowPh;
-        ris.Status = Rejected;
-        ris.RejectionReason = reason;
-        ris.RejectedByUserId = admin.UserId;
-        ris.RejectedAt = now;
-        db.RisStatusHistories.Add(new RisStatusHistory
-        {
-            RisId = risId, FromStatus = Pending, ToStatus = Rejected,
-            ChangedBy = admin.UserId, Note = reason, ChangedAt = now,
-        });
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return new(true, $"{ris.RisNo} was rejected. The office can see your reason.");
     }
 
     // 7. REQUEST AGAIN (copy an old RIS into the cart)

@@ -164,11 +164,13 @@ public sealed class AccountabilityQueries(IDbContextFactory<AmsDbContext> dbFact
     public async Task<List<AccountabilityFile>> FilesAsync(IReadOnlyCollection<uint> documentIds)
     {
         if (documentIds.Count == 0) return [];
-        var ids = string.Join(",", documentIds.Distinct());   // numbers only, so it's safe to put in the query
+        // Each id goes in as a parameter ({0}, {1}, ...), never as text inside the SQL.
+        var ids = documentIds.Distinct().Select(id => (object)id).ToArray();
+        var marks = string.Join(",", ids.Select((_, i) => "{" + i + "}"));
         await using var db = await dbFactory.CreateDbContextAsync();
-        var rows = await db.Database.SqlQueryRaw<FileRow>($@"
-            SELECT document_id AS DocumentId, personnel_id AS PersonnelId, file_path AS StoredName, original_file_name AS OriginalName
-              FROM property_documents WHERE document_id IN ({ids})").ToListAsync();
+        var rows = await db.Database.SqlQueryRaw<FileRow>(
+            "SELECT document_id AS DocumentId, personnel_id AS PersonnelId, file_path AS StoredName, original_file_name AS OriginalName " +
+            $"FROM property_documents WHERE document_id IN ({marks})", ids).ToListAsync();
         return rows.Select(r => new AccountabilityFile(r.DocumentId, r.PersonnelId, r.StoredName, r.OriginalName)).ToList();
     }
 

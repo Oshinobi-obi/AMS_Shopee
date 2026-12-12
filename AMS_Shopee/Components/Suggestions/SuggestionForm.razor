@@ -1,7 +1,6 @@
 @* This is the "Suggest a supply" form inside a modal. Guests can use it too. *@
 @inject CatalogService CatalogSvc
 @inject AddToCartFlow Flow
-@inject ToastService Toast
 @inject ModalService Modal
 
 <p class="text-secondary">Tell AMS what your office needs. Suggestions are reviewed when the next APP-CSE is prepared.</p>
@@ -79,7 +78,7 @@
             var result = await CatalogSvc.SubmitSuggestionAsync(_m, _user);
             if (!result.Ok) { _error = result.Message; return; }
             Instance?.Close(ModalResult.Ok());
-            Toast.Show(result.Message);
+            Modal.Success(result.Message);
         }
         catch (Exception)
         {

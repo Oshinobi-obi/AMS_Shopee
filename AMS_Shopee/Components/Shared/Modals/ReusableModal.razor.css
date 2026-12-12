@@ -120,3 +120,40 @@
 @media (prefers-reduced-motion: reduce) {
     .am-backdrop, .am-dialog { animation: none; }
 }
+
+/* Modal.Success and Modal.Fail: a check (done) or an X (failed) that draws itself, with no buttons.
+   It closes by itself after 3 seconds; the line along the bottom shrinks until it does. */
+.am-backdrop.is-result { place-items: center; padding: 1rem; }
+.am-dialog.am-result {
+    max-width: 380px; position: relative; overflow: hidden; align-items: center; text-align: center;
+    padding: 1.75rem 1.5rem 1.6rem; animation: am-pop .3s cubic-bezier(.2, .9, .3, 1.15);
+}
+.am-result .am-title { flex: none; margin: 1rem 0 .35rem; font-size: 1.2rem; font-weight: 700; }
+.am-result .am-message { margin: 0; color: var(--muted, #5b6878); overflow-wrap: anywhere; }
+.am-result-icon { width: 4.75rem; height: 4.75rem; }
+.am-result-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.am-result-icon circle, .am-result-icon path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.am-result-icon .am-ring { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke-dasharray: 145; stroke-dashoffset: 145; animation: am-draw .5s ease-out forwards; }
+.am-result-icon .am-mark { stroke-width: 4.5; stroke-dasharray: 36; stroke-dashoffset: 36; animation: am-draw .35s .45s ease-out forwards; }
+.am-danger .am-result-icon .am-mark { stroke-dasharray: 22; stroke-dashoffset: 22; animation-duration: .22s; }
+.am-danger .am-result-icon .am-mark.is-second { animation-delay: .62s; }
+.am-success .am-result-icon { animation: am-bump .35s .8s ease-out; }
+.am-danger .am-result-icon { animation: am-shake .4s .85s ease-in-out; }
+.am-timer {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); opacity: .6;
+    transform-origin: left; animation: am-countdown linear forwards;
+}
+@media (max-width: 575.98px) {
+    .am-backdrop.is-result { place-items: center; padding: 1rem; }
+    .am-dialog.am-result { max-width: 380px !important; max-height: calc(100dvh - 2rem); border-radius: 14px; padding-bottom: 1.6rem; animation-name: am-pop; }
+}
+@keyframes am-pop       { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+@keyframes am-draw      { to { stroke-dashoffset: 0; } }
+@keyframes am-bump      { 50% { transform: scale(1.08); } }
+@keyframes am-shake     { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes am-countdown { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+    .am-dialog.am-result { animation: none; }
+    .am-result-icon, .am-result-icon * { animation-duration: .01ms !important; animation-delay: 0s !important; }
+}
+

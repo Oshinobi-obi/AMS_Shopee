@@ -1,6 +1,6 @@
 // This is where e-SRS serves the PDFs of the property documents for My accountability.
 //
-// Every link has ?t=<pass>. The page only gets the pass after the birthday matches (BirthdayGate).
+// Every link has ?t=<pass>. The page only gets the pass after the birthday and PIN match (BirthdayGate).
 // A pass only opens that person's own documents and expires after 30 minutes.
 //
 //   GET /accountability/documents/{id}?t=...[&download=true]   one PDF
@@ -86,8 +86,8 @@ public static class AccountabilityEndpoints
 
     private static IResult Expired() => Results.Content(
         "<!doctype html><meta charset=utf-8><title>Link expired</title><body style=\"font-family:system-ui;padding:2rem;color:#141a3a\">" +
-        "<h1 style=\"font-size:1.25rem\">This link has expired</h1><p>For your privacy, document links work for 30 minutes after you enter your birthday. " +
-        "Go back to <a href=\"/my-accountability\">My accountability</a> and enter your birthday again.</p>",
+        "<h1 style=\"font-size:1.25rem\">This link has expired</h1><p>For your privacy, document links work for 30 minutes after you enter your birthday and PIN. " +
+        "Go back to <a href=\"/my-accountability\">My accountability</a> and enter your birthday and PIN again.</p>",
         "text/html", statusCode: StatusCodes.Status403Forbidden);
 
     private static string UniqueName(string name, HashSet<string> used)
