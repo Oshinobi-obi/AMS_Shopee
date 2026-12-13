@@ -58,7 +58,7 @@ public async Task<OpResult> SetReceiverAsync(CurrentUser u, uint risId, uint? pe
 New database work goes in a service. Only ChangePassword still queries the database itself.
 
 - **Database changes**: add the next numbered script in `AMS_Shopee/Database/`, safe to run twice, ending with its `schema_migrations` row. Never edit a script that is already published. Then update the mapping in every site that uses the table. No EF migrations.
-- **Copied files**: `SecurityHeaders`, `PasswordRules` and `SignedOutSessions` exist in all three sites, `ItemColors` and `BirthdayHash` also in e-PINS. A change to one copy needs the same change in the others. Only `PasswordRules` differs a little: the longer minimum is for Super Admin and Finance accounts.
+- **Copied files**: `SecurityHeaders`, `PasswordRules`, `SignedOutSessions` and `js/address.js` exist in all three sites, `ItemColors` and `BirthdayHash` also in e-PINS. A change to one copy needs the same change in the others. Only `PasswordRules` differs a little: the longer minimum is for Super Admin and Finance accounts.
 - **Content Security Policy**: no inline `<script>`, no `onclick="..."`, no CDN links. Put JavaScript in `wwwroot/js/`.
 
 ## Boundaries

@@ -43,7 +43,7 @@
 .acc-media > .bi { font-size: 3rem; opacity: .85; }
 .acc-type {
     position: absolute; right: .75rem; bottom: .6rem; padding: .1rem .6rem; border-radius: 8px;
-    background: var(--acc-c); color: #fff; font-weight: 800; font-size: .8rem; letter-spacing: .04em;
+    background: var(--acc-c); color: var(--surface); font-weight: 800; font-size: .8rem; letter-spacing: .04em;
 }
 .acc-flag {
     position: absolute; left: .625rem; top: .625rem; display: inline-flex; align-items: center; gap: .3rem;

@@ -1,0 +1,38 @@
+@* The check (logged out) or the X (log in didn't work) that draws itself and closes after 3 seconds.
+   App.razor puts it in the page itself, so it shows together with the page. Modal.Success and Modal.Fail
+   can only show once the page is live, which took 2 to 3 seconds on the web host.
+   AccountEndpoints sends people back with ?login=failed|locked|busy|setup or ?logout=done. *@
+@inject ModalService Modals
+
+@if (_result is not null)
+{
+    <div class="am-instant"><ReusableModal Instance="_result" /></div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "login")] public string? Login { get; set; }
+    [SupplyParameterFromQuery(Name = "logout")] public string? Logout { get; set; }
+
+    private ModalInstance? _result;
+
+    protected override void OnInitialized()
+    {
+        if (Logout == "done")
+            Show(ModalVariant.Success, "Logged out", "You've been logged out of e-SRS. Items in your cart stay saved.");
+        else if (Reason(Login) is { } reason)
+            Show(ModalVariant.Danger, "Couldn't log in", reason);
+    }
+
+    private void Show(ModalVariant variant, string title, string message) =>
+        _result = new(Modals, new() { Title = title, Message = message, Variant = variant, CloseAfter = ModalService.ResultTime });
+
+    /// Why logging in didn't work, in words. Null when the address has no known reason.
+    public static string? Reason(string? login) => login switch
+    {
+        "failed" => "Incorrect username or password.",
+        "locked" => "Too many failed attempts. Try again in 15 minutes.",
+        "busy" => "Too many log in attempts from this computer. Wait 5 minutes, then try again.",
+        "setup" => "This account still has its first sample password, which isn't safe to use. Ask AMS to reset the password, then log in with the new one.",
+        _ => null,
+    };
+}

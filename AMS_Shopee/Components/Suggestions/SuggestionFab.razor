@@ -1,10 +1,10 @@
-@* This is the floating "Suggest a supply" button. It's always visible (I put it in MainLayout). *@
+@* This is the floating "Suggest a supply" button (I put it in MainLayout). It stays a small light bulb in
+   the corner, and the words slide out when the mouse or the keyboard is on it. *@
 @inject ModalService Modal
 
 <button type="button" class="suggest-fab" @onclick="OpenAsync">
     <i class="bi bi-lightbulb" aria-hidden="true"></i>
-    <span class="suggest-fab-long">Can't find what you need? <strong>Suggest a supply</strong></span>
-    <span class="suggest-fab-short">Suggest</span>
+    <span class="suggest-fab-label">Can't find what you need? <strong>Suggest a supply</strong></span>
 </button>
 
 @code {

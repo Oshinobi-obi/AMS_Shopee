@@ -53,7 +53,7 @@ public static class HelpContent
                 "You can still request a low-stock item. AMS decides how much it can issue when it approves.",
                 "low out available stockroom"),
             new("not-in-catalog", "The item I need isn't in the catalog.",
-                "Click Suggest a supply at the bottom of any page and tell AMS what you need and why. " +
+                "Click the light bulb at the bottom right of any page (Suggest a supply) and tell AMS what you need and why. " +
                 "You can follow what AMS decides in My suggestions (on the My requests page).",
                 "suggest missing new item request not listed"),
             new("expiry", "What are the MFD and EXP shown on some items?",
@@ -200,7 +200,7 @@ public static class HelpContent
                 "Click What's new at the top of the page. It lists every update, from the first version to the latest fixes. A gold dot appears on it when there is something you haven't seen yet.",
                 "changelog updates new features version"),
             new("contact", "My question isn't here.",
-                "Contact the Asset Management Section (AMS) of the Regional Office. For a supply that isn't in the catalog, use Suggest a supply at the bottom of any page.",
+                "Contact the Asset Management Section (AMS) of the Regional Office. For a supply that isn't in the catalog, use the light bulb at the bottom right of any page (Suggest a supply).",
                 "contact help support ams"),
         ]),
     ];

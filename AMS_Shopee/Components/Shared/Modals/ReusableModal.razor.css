@@ -93,8 +93,8 @@
 }
 
 .am-btn { min-height: 44px; padding-inline: 1.125rem; border-radius: 10px; font-weight: 600; }
-.am-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.am-btn-primary:hover:not(:disabled) { filter: brightness(.92); color: #fff; }
+.am-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--surface, #fff); }
+.am-btn-primary:hover:not(:disabled) { filter: brightness(.92); color: var(--surface, #fff); }
 .am-btn-primary:disabled { opacity: .55; }
 
 .am-dialog :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, white); outline-offset: 2px; }
@@ -152,6 +152,11 @@
 @keyframes am-bump      { 50% { transform: scale(1.08); } }
 @keyframes am-shake     { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @keyframes am-countdown { to { transform: scaleX(0); } }
+
+/* The check or the X after logging in or out (SignInResult.razor). It comes with the page, before the page
+   is live, so CSS closes it after the 3 seconds. A click outside closes it sooner (ui.js). */
+.am-instant .am-backdrop { animation: am-fade 140ms ease-out, am-leave .2s 3s ease-in forwards; }
+@keyframes am-leave { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
     .am-dialog.am-result { animation: none; }
     .am-result-icon, .am-result-icon * { animation-duration: .01ms !important; animation-delay: 0s !important; }

@@ -8,6 +8,7 @@
 // the browser then only warns in its console (F12) instead of blocking, until it's fixed.
 
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.StaticAssets;
 
 namespace AMS_Shopee.Services.Security;
 
@@ -36,11 +37,15 @@ public static class SecurityHeaders
             context.Items[NonceKey] = nonce;
 
             var h = context.Response.Headers;
-            // The pages show personal data, so the browser shouldn't keep copies. (Files that may be
-            // cached, like the CSS and the item photos, set their own Cache-Control later.)
-            h["Cache-Control"] = "no-store, no-cache, must-revalidate";
-            h["Pragma"] = "no-cache";
-            h["Expires"] = "0";
+            // The pages show personal data, so the browser shouldn't keep copies. The site's own files (CSS,
+            // scripts, fonts, pictures) are skipped: they add their cache time to this header instead of
+            // replacing it, so "no-store" would win and every page load would download them all again.
+            if (context.GetEndpoint()?.Metadata.GetMetadata<StaticAssetDescriptor>() is null)
+            {
+                h["Cache-Control"] = "no-store, no-cache, must-revalidate";
+                h["Pragma"] = "no-cache";
+                h["Expires"] = "0";
+            }
 
             h["X-Content-Type-Options"] = "nosniff";                // browsers shouldn't guess file types
             h["X-Frame-Options"] = "SAMEORIGIN";                    // other websites can't show this site in a frame

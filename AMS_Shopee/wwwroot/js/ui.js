@@ -9,6 +9,15 @@ window.amsUi = (function () {
         document.documentElement.setAttribute("data-bs-theme", theme);
     }
 
+    // Paper is white, so I print with the light colors, then go back to dark.
+    var printedFromDark = false;
+    window.addEventListener("beforeprint", function () {
+        if (current() === "dark") { printedFromDark = true; apply("light"); }
+    });
+    window.addEventListener("afterprint", function () {
+        if (printedFromDark) { printedFromDark = false; apply("dark"); }
+    });
+
     function toggle() {
         var next = current() === "dark" ? "light" : "dark";
         apply(next);
@@ -194,3 +203,8 @@ window.amsDatePicker = (function () {
 
     return { attach: attach, detach: detach };
 })();
+
+// A click outside the check or the X after logging in or out closes it (SignInResult.razor).
+document.addEventListener("click", function (e) {
+    if (e.target.matches && e.target.matches(".am-instant > .am-backdrop")) e.target.remove();
+});
